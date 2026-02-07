@@ -23,6 +23,7 @@ init([]) ->
             {"/api/call/:id", user_handler, []},
             {"/", cowboy_static, {priv_file, sip_pingpong, "static/index.html"}}
         ]
+        }
     ]),
 
     ChildSpecs = [
@@ -30,7 +31,7 @@ init([]) ->
             id => cowboy_http,
             start => {cowboy, start_clear, [
                 my_http_listener,
-                [{port, 8081}],
+                [{port, 8080}],
                 #{env => #{dispatch => Dispatch}}
             ]},
             restart => permanent,

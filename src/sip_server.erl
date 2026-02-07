@@ -28,7 +28,6 @@ sip_authorize(AuthList, Req, _Call) ->
     Method = nksip_sipmsg:get_meta(method, Req),
     FromUser = nksip_sipmsg:get_meta(from_user, Req),
     FoundedUser = find_user_no_auth(FromUser),
-    %% TODO: Пришла штука - сохраняет в ETS
     save_client_call(FromUser, nksip_sipmsg:get_meta(contacts, Req)),
     io:format("sip_server: trying to auth user ~p~n", [FoundedUser]),
     case lists:member(dialog, AuthList) orelse lists:member(register, AuthList) of
