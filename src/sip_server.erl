@@ -3,16 +3,19 @@
 %%
 -module(sip_server).
 
+-define(CLIENTS, clients).
+
 -export([schedule_callback/1]).
 -export([sip_get_user_pass/4, sip_authorize/3, sip_route/5, sip_register/2, sip_invite/2]).
 
+%% Добавляем для реализации callback модуля
 -include_lib("nkserver/include/nkserver_module.hrl").
 %% SIP callbacks: https://github.com/NetComposer/nksip/blob/master/doc/reference/callback_functions.md
 
 schedule_callback(TargetUri) ->
     %% Обратный звонок клиенту через 10 секунд (pong)
-    {ok, _} = timer:apply_after(10000, sip_client, call, [TargetUri]),
-    io:format("sip_server: schedule_callback: wait timeout 10 sec...~n").
+    {ok, _} = timer:apply_after(5000, sip_client, call, [TargetUri]),
+    io:format("sip_server: schedule_callback: wait timeout 5 sec...~n").
 
 %% Called to check the user password for a realm
 sip_get_user_pass(User, _Realm, _Req, _Call) ->
@@ -25,6 +28,8 @@ sip_authorize(AuthList, Req, _Call) ->
     Method = nksip_sipmsg:get_meta(method, Req),
     FromUser = nksip_sipmsg:get_meta(from_user, Req),
     FoundedUser = find_user_no_auth(FromUser),
+    %% TODO: Пришла штука - сохраняет в ETS
+    save_client_call(FromUser, nksip_sipmsg:get_meta(contacts, Req)),
     io:format("sip_server: trying to auth user ~p~n", [FoundedUser]),
     case lists:member(dialog, AuthList) orelse lists:member(register, AuthList) of
         true -> ok;
@@ -83,7 +88,7 @@ sip_invite(Req, _Call) ->
             case nksip_sdp:is_sdp(Body) of
                 true ->
                     Contact = nksip_sipmsg:get_meta(contacts, Req),
-                    % Планируем ответный звонок клиенту через 10 секунд
+                    UserPhone = nksip_sipmsg:get_meta(from_user, Req),
                     io:format("sip_server: schedule callback to ~p~n", [Contact]),
                     schedule_callback(Contact),
                     % Ответ клиенту retry-after (487), чтоб перезвонить абоненту
@@ -94,7 +99,14 @@ sip_invite(Req, _Call) ->
     end.
 
 %% Private functions
-
+save_client_call(FromUser, Contact) ->
+    case ets:lookup(?CLIENTS, FromUser) of
+        [] ->
+            ets:insert(?CLIENTS, {FromUser, Contact}),
+            io:format("sip_server: saved client ~p with contact ~p~n", [FromUser, Contact]);
+        _ ->
+            io:format("sip_server: client already made a call~n")
+    end.
 get_users_from_json() ->
     {ok, Binary} = file:read_file("priv/users.json"),
     Output = jsx:decode(Binary),

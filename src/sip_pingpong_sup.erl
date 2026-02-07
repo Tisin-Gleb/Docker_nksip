@@ -16,7 +16,28 @@ start_link() ->
     supervisor:start_link({local, ?MODULE}, ?MODULE, []).
 
 init([]) ->
+    ets:new(clients, [set, public, named_table]),
+    % Создаем роутер для Cowboy
+    Dispatch = cowboy_router:compile([
+        {'_', [
+            {"/api/call/:id", user_handler, []},
+            {"/", cowboy_static, {priv_file, sip_pingpong, "static/index.html"}}
+        ]
+    ]),
+
     ChildSpecs = [
+        #{
+            id => cowboy_http,
+            start => {cowboy, start_clear, [
+                my_http_listener,
+                [{port, 8081}],
+                #{env => #{dispatch => Dispatch}}
+            ]},
+            restart => permanent,
+            shutdown => 5000,
+            type => worker,
+            modules => [cowboy]
+        },
         %% SIP-сервер для приема звонков (ping)
         nksip:get_sup_spec(sip_server, #{
             sip_local_host => "localhost",

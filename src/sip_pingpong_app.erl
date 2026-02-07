@@ -13,6 +13,6 @@ start(_StartType, _StartArgs) ->
     Res = sip_pingpong_sup:start_link(),
     sip_pingpong_sup:dump(),
     Res.
-
 stop(_State) ->
+    ets:delete(clients),
     ok.
