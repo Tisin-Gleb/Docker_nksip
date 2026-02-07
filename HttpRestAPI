@@ -1,0 +1,8 @@
+HTTP API
+========
+
+# Get
+curl http://localhost:8080/api/call/23
+
+# /
+curl http://localhost:8080/
